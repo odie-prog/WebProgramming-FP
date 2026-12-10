@@ -5,7 +5,7 @@
 | Lina Fatima Azzahra Badr | 5025251168 |
 | Nisha | 5999261087 |
 
-Custom goods website where users can attach custom images and text on products. The website takes payment and adjusts currency based on the user's location. The project implements HTML5, Tailwind CSS, Javascript, PHP, and SQLite.
+Custom goods website where users can attach custom images and text on products. The website takes payment and adjusts currency based on the user's location. This project implements HTML5, Tailwind CSS, Javascript, PHP, and SQLite.
 
 ## Project structure
 ```
