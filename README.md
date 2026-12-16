@@ -2,7 +2,7 @@
 | Name | NRP | GitHub | Responsibilities |
 | --- | --- | --- | --- |
 | Renato Kiran Arisandi (Kyan) | 5025251015 | [@kyan2467](https://github.com/kyan2467) | Database schema & connection (database/schema.sql, database/create_admin.php, src/db.php), authentication & login/register (src/auth.php, public/login.php, public/register.php, public/api/auth.php), CSRF & security (src/csrf.php, src/security.php, .htaccess, public/.htaccess, public/uploads/.htaccess), pricing & external geolocation currency API (src/pricing.php, public/api/location.php), discount coupons CRUD (public/api/coupons.php, public/admin/coupons.php), and backend tests (	ests/test_backend.php) |
-| Lina Fatima Azzahra Badr | 5025251168 | [@odie-prog](https://github.com/odie-prog) | Storefront & product customizer frontend (public/index.php, public/product.php, public/orders.php, public/assets/js/customizer.js, public/assets/mockups/), product reviews CRUD, and quotes API for custom text suggestions |
+| Lina Fatima Azzahra Badr | 5025251168 | [@odie-prog](https://github.com/odie-prog) | Storefront & product customizer frontend (public/index.php, public/product.php, public/orders.php, public/assets/js/customizer.js, public/assets/mockups/), product reviews CRUD, quotes API for custom text suggestions, Midtrans Sandbox payment implementation (src/midtrans.php, public/api/midtrans_notify.php) |
 | Nisha | 5999261087 | [@nishagiri297](https://github.com/nishagiri297) | Shopping cart, design upload & checkout (public/cart.php, public/checkout.php, public/assets/js/cart.js, public/api/cart_action.php, public/api/upload_design.php, public/api/save_order.php), admin products & orders CRUD (public/admin/index.php, public/admin/products.php, public/api/admin_action.php), and live exchange rates API (public/api/exchange_rates.php) |
 
 Custom goods website where users can attach custom images and text on products. The website takes payment and adjusts currency based on the user's location. This project implements HTML5, Tailwind CSS, Javascript, PHP, and SQLite.
@@ -10,43 +10,56 @@ Custom goods website where users can attach custom images and text on products. 
 ## Project structure
 ```
 custom-merch-store/
-├── .htaccess                   # Server security rules (blocks direct access to src/ & database/)
-├── .env.example                # Sample config keys (no real secrets)
+├── .htaccess                   # Server security rules (blocks direct access to src/, database/, tests/, .env, .sqlite)
+├── .env                        # Local secrets (gitignored, blocked by .htaccess; holds MIDTRANS_SERVER_KEY)
+├── .env.example                # Sample config keys (DB_PATH, MIDTRANS_SERVER_KEY; no real secrets)
+├── .gitignore                  # Ignores .env, SQLite DB/WAL files, and user uploads
 ├── README.md                   # Project overview, setup instructions, and security notes
 ├── database/
-│   ├── schema.sql              # Table definitions (users, products, variants, orders, order_items)
+│   ├── create_admin.php        # CLI helper to seed an admin user
+│   ├── schema.sql              # Table definitions (users, products, product_variants, coupons, orders, order_items)
 │   └── store.sqlite            # Local SQLite DB file (kept outside public/)
 ├── src/
-│   ├── db.php                  # PDO connection (SQLite/MySQL) + safe error settings
-│   ├── auth.php                # Session init, login/logout helpers, and role guards (customer/admin)
+│   ├── db.php                  # PDO connection (SQLite), auto-schema init & order payment column migrations
+│   ├── auth.php                # Session init, login/logout/register helpers, and role guards (customer/admin)
 │   ├── csrf.php                # CSRF token generation and hash_equals() verification helpers
-│   ├── security.php            # Output escaping, secure cookie flags, and upload validation
-│   └── pricing.php             # Server-side price & order total calculation from DB
+│   ├── security.php            # Output escaping, secure session cookies, login rate limiting, and CSP headers
+│   ├── pricing.php             # Server-side price, coupon validation/redemption, and location-based currency
+│   ├── midtrans.php            # Midtrans Snap transaction creation, status sync, and SHA-512 signature verification
+│   └── ui.php                  # Shared theme head (Google Font McLaren, Tailwind config, palette, container widths)
 ├── public/                     # Web document root
 │   ├── .htaccess               # Disables script execution inside uploads/ + security headers
 │   ├── index.php               # Storefront home & catalog grid
 │   ├── login.php               # Login form page (and logout action handler)
 │   ├── register.php            # Customer sign-up page
-│   ├── product.php             # Product detail + live customizer UI
-│   ├── cart.php                # Cart items, quantities, and removal
-│   ├── checkout.php            # Checkout form & order confirmation
-│   ├── orders.php              # Logged-in customer order history & status view
+│   ├── product.php             # Product detail + variant mockup switcher + adaptive print-area customizer UI
+│   ├── cart.php                # Cart items, quantities, removal, and converted currency preview
+│   ├── checkout.php            # Checkout form (coupon input + COD/Midtrans choice) & payment confirmation
+│   ├── orders.php              # Logged-in customer order history, coupon cut-off, & Midtrans payment status sync
 │   ├── admin/
-│   │   ├── index.php           # Admin dashboard (incoming orders & fulfillment status)
-│   │   └── products.php        # Admin product & variant management (CRUD)
+│   │   ├── index.php           # Admin dashboard (orders, Midtrans payment sync, fulfillment status updates)
+│   │   ├── product.php         # Admin product & variant management (CRUD + variant mockup paths)
+│   │   └── coupons.php         # Admin discount coupon management UI (CRUD)
 │   ├── api/
-│   │   ├── auth.php            # POST login, register, and logout (session_regenerate_id / destroy)
+│   │   ├── auth.php            # Login, register, and logout (3s HTML redirect on form logout, JSON for API)
 │   │   ├── upload_design.php   # Validates MIME/bytes & saves renamed artwork files
 │   │   ├── cart_action.php     # Adds/updates/removes customized items in $_SESSION['cart']
-│   │   ├── save_order.php      # Verifies CSRF, recalculates prices, and persists order to DB
-│   │   └── admin_action.php    # Admin-only endpoints (product CRUD & order status updates)
+│   │   ├── coupons.php         # Coupon preview (GET) & admin CRUD REST API
+│   │   ├── exchange_rates.php  # External exchange rate API (frankfurter.dev) with 6h cache
+│   │   ├── location.php        # External IP geolocation API (ipwho.is) & currency preference endpoint
+│   │   ├── save_order.php      # Verifies CSRF, recalculates prices, redeems coupons, starts Midtrans Snap, saves order
+│   │   ├── midtrans_notify.php # Midtrans HTTP webhook handler (SHA-512 signature & gross_amount verification)
+│   │   └── admin_action.php    # Admin-only endpoints (order status + product/variant CRUD)
 │   ├── assets/
+│   │   ├── css/
+│   │   │   └── theme.css       # Global McLaren font, palette CSS variables, input focus, and root font scale
 │   │   ├── js/
-│   │   │   ├── customizer.js   # Live text/image mockup preview (uses textContent for XSS safety)
-│   │   │   └── cart.js         # Client UI helpers & fetch calls to public/api/
-│   │   └── mockups/            # Blank apparel/merch templates (PNG/WebP)
-│   └── uploads/                # Customer artwork storage (renamed random filenames)
-└── tests/                      # Manual/smoke test checklist & SQL seed scripts
+│   │   │   ├── customizer.js   # Live text/artwork preview, variant mockup switching, & per-mockup print-area box
+│   │   │   └── cart.js         # Cart quantity/removal fetch calls & live currency conversion UI
+│   │   └── mockups/            # Blank apparel/merch templates (PNG/JPG: t-shirt, hoodie, totebag, mug)
+│   └── uploads/                # Customer artwork storage (renamed random filenames + .htaccess protection)
+└── tests/
+    └── test_backend.php        # Backend automated test suite (DB, auth, CSRF, rate limit, pricing, coupons)
 ```
 
 ## Backend setup (database, auth, security, coupons, location)
