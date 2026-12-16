@@ -96,7 +96,7 @@ custom-merch-store/
 php -S localhost:8000 -t public
 
 # 2. Create an admin account (public sign-up only creates customers)
-php database/create_admin.php "Admin Name" admin@example.com "StrongPassword123"
+php database/create_admin.php "[Admin Name]" admin@example.com "[StrongPassword123]"
 
 # 3. Run the backend tests (106 assertions)
 php tests/test_backend.php
