@@ -1,0 +1,6 @@
+.env
+database/*.sqlite
+database/*.sqlite-wal
+database/*.sqlite-shm
+public/uploads/*
+!public/uploads/.htaccess
