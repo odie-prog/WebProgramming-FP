@@ -76,7 +76,13 @@ if ($_SESSION['cart']) {
     <?php endforeach; ?>
     </div>
     <div class="mt-6 flex items-center justify-between">
-        <p class="text-xl font-bold">Total: <?= $money($total) ?></p>
+               <div>
+            <p class="text-xl font-bold">Total: <?= $money($total) ?></p>
+            <p id="converted" data-total="<?= $total ?>" class="hidden text-sm text-gray-600 mt-1">
+                About <strong id="converted-price"></strong> in
+                <select id="currency" aria-label="Currency" class="border rounded px-2 py-1"></select>
+            </p>
+        </div>
         <a href="checkout.php" class="bg-gray-900 text-white rounded-lg px-6 py-3 hover:bg-gray-700">Checkout</a>
     </div>
 <?php endif; ?>

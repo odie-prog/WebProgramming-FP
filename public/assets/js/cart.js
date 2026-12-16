@@ -37,3 +37,29 @@ document.querySelectorAll('.cart-row').forEach((row) => {
         cartAction({ action: 'remove', key: key });
     });
 });
+// Show the total in another currency, using live exchange rates
+async function showConvertedTotal() {
+    const box = document.getElementById('converted');
+    if (!box) {
+        return; // cart is empty
+    }
+    const response = await fetch('api/exchange_rates.php');
+    const result = await response.json();
+    if (!result.ok) {
+        return; // no rates right now, so only Rupiah is shown
+    }
+    const select = document.getElementById('currency');
+    const price = document.getElementById('converted-price');
+
+    Object.keys(result.rates).forEach((code) => select.add(new Option(code, code)));
+
+    const update = () => {
+        const amount = Number(box.dataset.total) * result.rates[select.value];
+        price.textContent = new Intl.NumberFormat('en', { style: 'currency', currency: select.value }).format(amount);
+    };
+    select.addEventListener('change', update);
+    update();
+    box.classList.remove('hidden');
+}
+
+showConvertedTotal().catch(() => {});
