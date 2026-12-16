@@ -78,7 +78,8 @@ function send_security_headers(): void
     header(
         "Content-Security-Policy: default-src 'self'; " .
         "script-src 'self' https://cdn.tailwindcss.com 'unsafe-inline'; " .
-        "style-src 'self' https://cdn.tailwindcss.com 'unsafe-inline'; " .
+        "style-src 'self' https://cdn.tailwindcss.com https://fonts.googleapis.com 'unsafe-inline'; " .
+        "font-src 'self' https://fonts.gstatic.com data:; " .
         "img-src 'self' data: blob:; " .
         "frame-ancestors 'none'"
     );

@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../src/auth.php';
+require_once __DIR__ . '/../src/ui.php';
 
 send_security_headers();
 start_secure_session();
@@ -45,19 +46,19 @@ $token = csrf_token();
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="<?= e($token) ?>">
-    <title>Register — Custom Merch Store</title>
-    <script src="https://cdn.tailwindcss.com"></script>
+    <title>Register - CustomMerch</title>
+    <?php render_theme_head(); ?>
 </head>
-<body class="bg-gray-50 text-gray-900 min-h-screen flex items-center justify-center px-4">
-<main class="w-full max-w-md bg-white rounded-lg border p-8 shadow-sm">
-    <a href="index.php" class="text-sm text-gray-600 hover:underline">&larr; Back to store</a>
-    <h1 class="text-2xl font-bold mt-2 mb-6">Create an account</h1>
+<body class="bg-cream text-espresso min-h-screen flex items-center justify-center px-6 py-10">
+<main class="w-full max-w-lg bg-parchment rounded-2xl border-2 border-gold p-10 shadow-lg">
+    <a href="index.php" class="text-sm text-burgundy hover:text-copper hover:underline">&larr; Back to store</a>
+    <h1 class="text-3xl font-bold mt-2 mb-6 text-espresso">Create an account</h1>
 
-    <p id="register-error" class="<?= $error === '' ? 'hidden ' : '' ?>mb-4 rounded bg-red-100 text-red-800 px-4 py-3 text-sm" role="alert">
+    <p id="register-error" class="<?= $error === '' ? 'hidden ' : '' ?>mb-4 rounded-lg bg-burgundy/10 border border-burgundy/40 text-burgundy px-4 py-3 text-sm" role="alert">
         <?= e($error) ?>
     </p>
 
-    <form id="register-form" method="POST" action="register.php" class="space-y-4">
+    <form id="register-form" method="POST" action="register.php" class="space-y-5">
         <input type="hidden" name="action" value="register">
         <?= csrf_field() ?>
 
@@ -65,38 +66,38 @@ $token = csrf_token();
             Full name
             <input name="name" type="text" required autocomplete="name" minlength="2" maxlength="100"
                    value="<?= e($name) ?>"
-                   class="mt-1 w-full border rounded px-3 py-2 font-normal focus:outline-none focus:ring-2 focus:ring-gray-900">
+                   class="mt-1.5 w-full border border-gold rounded-lg px-4 py-2.5 text-base font-normal">
         </label>
 
         <label class="block text-sm font-medium">
             Email
             <input name="email" type="email" required autocomplete="email" maxlength="190"
                    value="<?= e($email) ?>"
-                   class="mt-1 w-full border rounded px-3 py-2 font-normal focus:outline-none focus:ring-2 focus:ring-gray-900">
+                   class="mt-1.5 w-full border border-gold rounded-lg px-4 py-2.5 text-base font-normal">
         </label>
 
         <label class="block text-sm font-medium">
             Password
             <input name="password" type="password" required autocomplete="new-password" minlength="8" maxlength="128"
-                   class="mt-1 w-full border rounded px-3 py-2 font-normal focus:outline-none focus:ring-2 focus:ring-gray-900">
-            <span class="block text-xs text-gray-500 mt-1 font-normal">At least 8 characters.</span>
+                   class="mt-1.5 w-full border border-gold rounded-lg px-4 py-2.5 text-base font-normal">
+            <span class="block text-xs text-copper mt-1 font-normal">At least 8 characters.</span>
         </label>
 
         <label class="block text-sm font-medium">
             Confirm password
             <input name="password_confirm" type="password" required autocomplete="new-password" minlength="8" maxlength="128"
-                   class="mt-1 w-full border rounded px-3 py-2 font-normal focus:outline-none focus:ring-2 focus:ring-gray-900">
+                   class="mt-1.5 w-full border border-gold rounded-lg px-4 py-2.5 text-base font-normal">
         </label>
 
         <button id="register-btn" type="submit"
-                class="w-full bg-gray-900 text-white rounded-lg px-6 py-3 font-medium hover:bg-gray-700">
+                class="w-full bg-burgundy text-cream rounded-xl px-6 py-3.5 text-base font-semibold hover:bg-copper transition">
             Create account
         </button>
     </form>
 
-    <p class="mt-6 text-sm text-center text-gray-600">
+    <p class="mt-6 text-sm text-center text-copper">
         Already have an account?
-        <a href="login.php" class="text-gray-900 font-medium hover:underline">Log in</a>
+        <a href="login.php" class="text-burgundy font-semibold hover:underline">Log in</a>
     </p>
 </main>
 

@@ -1,0 +1,51 @@
+:root {
+  --color-burgundy: #6f1d1b;
+  --color-gold: #bb9457;
+  --color-espresso: #432818;
+  --color-copper: #99582a;
+  --color-cream: #ffe6a7;
+  --color-parchment: #fff8e6;
+}
+
+html {
+  font-size: clamp(13.5px, 0.15vw + 12.5px, 15px);
+}
+
+body {
+  font-family: 'McLaren', cursive, sans-serif;
+  background-color: var(--color-cream);
+  color: var(--color-espresso);
+}
+
+input,
+select,
+textarea,
+button {
+  font-family: inherit;
+}
+
+input[type="text"],
+input[type="email"],
+input[type="password"],
+input[type="search"],
+input[type="number"],
+input[type="tel"],
+input[type="date"],
+select,
+textarea {
+  background-color: #fffdf5;
+  color: var(--color-espresso);
+  border-color: var(--color-gold);
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  outline: none;
+  border-color: var(--color-copper);
+  box-shadow: 0 0 0 3px rgba(153, 88, 42, 0.22);
+}
+
+input[type="range"] {
+  accent-color: var(--color-burgundy);
+}

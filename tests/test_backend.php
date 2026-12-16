@@ -43,6 +43,7 @@ require_once __DIR__ . '/../src/auth.php';
 require_once __DIR__ . '/../src/csrf.php';
 require_once __DIR__ . '/../src/security.php';
 require_once __DIR__ . '/../src/pricing.php';
+require_once __DIR__ . '/../src/midtrans.php';
 
 $rateTestIp = '198.51.100.' . random_int(1, 250);
 
@@ -65,13 +66,13 @@ try {
     };
 
     $checkCols($pdo, 'products', ['id', 'name', 'description', 'image']);
-    $checkCols($pdo, 'product_variants', ['id', 'product_id', 'name', 'price']);
+    $checkCols($pdo, 'product_variants', ['id', 'product_id', 'name', 'price', 'image']);
     $checkCols($pdo, 'coupons', ['id', 'code', 'discount_type', 'discount_value', 'min_order', 'max_uses', 'used_count', 'is_active', 'created_by']);
-    $checkCols($pdo, 'orders', ['id', 'user_id', 'customer_name', 'phone', 'address', 'total', 'status', 'coupon_id', 'discount_amount', 'created_at']);
+    $checkCols($pdo, 'orders', ['id', 'user_id', 'customer_name', 'phone', 'address', 'total', 'status', 'payment_method', 'payment_status', 'midtrans_order_id', 'midtrans_redirect_url', 'coupon_id', 'discount_amount', 'created_at']);
     $checkCols($pdo, 'order_items', ['id', 'order_id', 'product_id', 'variant_id', 'qty', 'unit_price', 'custom_text', 'design_path']);
 
     assert_true((int) $pdo->query('SELECT COUNT(*) FROM products')->fetchColumn() >= 4, 'Seeded products exist');
-    assert_true((int) $pdo->query('SELECT COUNT(*) FROM product_variants')->fetchColumn() >= 12, 'Seeded product variants exist');
+    assert_true((int) $pdo->query('SELECT COUNT(*) FROM product_variants')->fetchColumn() >= 10, 'Seeded product variants exist');
     assert_true((int) $pdo->query('SELECT COUNT(*) FROM coupons')->fetchColumn() >= 2, 'Seeded coupons exist');
 
     // 2. CSRF tests
@@ -161,7 +162,7 @@ try {
 
     $cartTotals = calculate_cart_totals([
         'k1' => ['product_id' => 1, 'variant_id' => 1, 'qty' => 2, 'custom_text' => 'Hi', 'design_path' => ''],
-        'k2' => ['product_id' => 4, 'variant_id' => 11, 'qty' => 1, 'custom_text' => '', 'design_path' => ''],
+        'k2' => ['product_id' => 4, 'variant_id' => 10, 'qty' => 1, 'custom_text' => '', 'design_path' => ''],
     ], $pdo, 'IDR');
     assert_same(245000, $cartTotals['total_idr'], 'calculate_cart_totals() computes 2*95000 + 55000 = 245000');
 
@@ -213,6 +214,41 @@ try {
     assert_same('WELCOME10', $joinRow['code'] ?? null, 'Coupons <-> orders JOIN returns WELCOME10');
     assert_same(1, (int) ($joinRow['orders_count'] ?? 0), 'Coupons <-> orders JOIN counts 1 linked order');
     assert_same(20000, (int) ($joinRow['total_discounted'] ?? 0), 'Coupons <-> orders JOIN sums Rp 20.000 discount');
+
+    // 8. Midtrans Sandbox helper & status sync tests (mocked HTTP requester)
+    assert_same(['payment_status' => 'paid', 'order_status' => 'processing'], midtrans_map_status('settlement', 'accept'), 'midtrans_map_status() maps settlement to paid/processing');
+    assert_same(['payment_status' => 'pending', 'order_status' => 'pending'], midtrans_map_status('capture', 'challenge'), 'midtrans_map_status() maps challenged capture to pending');
+    assert_same(['payment_status' => 'expired', 'order_status' => 'cancelled'], midtrans_map_status('expire', ''), 'midtrans_map_status() maps expire to expired/cancelled');
+
+    $snapUrl = 'https://app.sandbox.midtrans.com/snap/v4/redirection/c2369710-57f9-43e8-bf61-658413c50983';
+    assert_same('c2369710-57f9-43e8-bf61-658413c50983', midtrans_extract_snap_token($snapUrl), 'midtrans_extract_snap_token() extracts Snap token');
+
+    $mockSnapCreate = static fn(string $method, string $url, string $key, ?array $payload): array => [
+        'ok'     => true,
+        'status' => 201,
+        'data'   => [
+            'token'        => 'c2369710-57f9-43e8-bf61-658413c50983',
+            'redirect_url' => $snapUrl,
+        ],
+    ];
+    $snapCreated = midtrans_create_snap_transaction(['transaction_details' => ['order_id' => 'MERCH-TEST-1', 'gross_amount' => 95000]], $mockSnapCreate);
+    assert_same(true, $snapCreated['ok'], 'midtrans_create_snap_transaction() succeeds with valid redirect URL');
+
+    $pdo->prepare(
+        'INSERT INTO orders (user_id, customer_name, phone, address, total, status, payment_method, payment_status, midtrans_order_id, midtrans_redirect_url, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+    )->execute([$goodLogin['user']['id'], 'Midtrans Tester', '+628123456789', 'Jl. Raya ITS, Surabaya', 95000, 'pending', 'midtrans', 'pending', 'MERCH-MOCK-99', $snapUrl, date('Y-m-d H:i:s')]);
+    $midOrderRowId = (int) $pdo->lastInsertId();
+    $midOrder = $pdo->query("SELECT * FROM orders WHERE id = {$midOrderRowId}")->fetch(PDO::FETCH_ASSOC);
+
+    $mockSnapStatus = static fn(string $method, string $url, string $key, ?array $payload): array => [
+        'ok'     => true,
+        'status' => 200,
+        'data'   => ['transaction_status' => 'settlement', 'fraud_status' => 'accept'],
+    ];
+    $synced = midtrans_sync_order_status($pdo, $midOrder, $mockSnapStatus);
+    assert_same('paid', $synced['payment_status'] ?? null, 'midtrans_sync_order_status() updates payment_status to paid');
+    assert_same('processing', $synced['status'] ?? null, 'midtrans_sync_order_status() advances pending order to processing');
 } finally {
     login_rate_reset($rateTestIp);
     $pdo = null;

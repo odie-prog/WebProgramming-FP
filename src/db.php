@@ -53,19 +53,41 @@ function db_ensure_schema(PDO $pdo): void
 {
     $stmt = $pdo->query("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('users', 'coupons')");
     $existing = $stmt !== false ? $stmt->fetchAll(PDO::FETCH_COLUMN) : [];
-    if (in_array('users', $existing, true) && in_array('coupons', $existing, true)) {
+    if (!in_array('users', $existing, true) || !in_array('coupons', $existing, true)) {
+        $schemaFile = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'database' . DIRECTORY_SEPARATOR . 'schema.sql';
+        if (!is_file($schemaFile)) {
+            throw new RuntimeException('Database schema file not found: ' . $schemaFile);
+        }
+
+        $sql = file_get_contents($schemaFile);
+        if ($sql === false) {
+            throw new RuntimeException('Unable to read database schema file.');
+        }
+
+        $pdo->exec($sql);
+    }
+
+    db_ensure_order_payment_columns($pdo);
+}
+
+function db_ensure_order_payment_columns(PDO $pdo): void
+{
+    $colsStmt = $pdo->query('PRAGMA table_info(orders)');
+    $cols = $colsStmt !== false ? $colsStmt->fetchAll(PDO::FETCH_COLUMN, 1) : [];
+    if (empty($cols)) {
         return;
     }
 
-    $schemaFile = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'database' . DIRECTORY_SEPARATOR . 'schema.sql';
-    if (!is_file($schemaFile)) {
-        throw new RuntimeException('Database schema file not found: ' . $schemaFile);
-    }
+    $additions = [
+        'payment_method'        => "ALTER TABLE orders ADD COLUMN payment_method TEXT NOT NULL DEFAULT 'cod'",
+        'payment_status'        => "ALTER TABLE orders ADD COLUMN payment_status TEXT NOT NULL DEFAULT 'unpaid'",
+        'midtrans_order_id'     => 'ALTER TABLE orders ADD COLUMN midtrans_order_id TEXT DEFAULT NULL',
+        'midtrans_redirect_url' => 'ALTER TABLE orders ADD COLUMN midtrans_redirect_url TEXT DEFAULT NULL',
+    ];
 
-    $sql = file_get_contents($schemaFile);
-    if ($sql === false) {
-        throw new RuntimeException('Unable to read database schema file.');
+    foreach ($additions as $col => $sql) {
+        if (!in_array($col, $cols, true)) {
+            $pdo->exec($sql);
+        }
     }
-
-    $pdo->exec($sql);
 }

@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../src/auth.php';
+require_once __DIR__ . '/../src/ui.php';
 
 send_security_headers();
 start_secure_session();
@@ -47,25 +48,25 @@ $loggedOut = isset($_GET['logged_out']);
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="<?= e($token) ?>">
-    <title>Log In — Custom Merch Store</title>
-    <script src="https://cdn.tailwindcss.com"></script>
+    <title>Log In - CustomMerch</title>
+    <?php render_theme_head(); ?>
 </head>
-<body class="bg-gray-50 text-gray-900 min-h-screen flex items-center justify-center px-4">
-<main class="w-full max-w-md bg-white rounded-lg border p-8 shadow-sm">
-    <a href="index.php" class="text-sm text-gray-600 hover:underline">&larr; Back to store</a>
-    <h1 class="text-2xl font-bold mt-2 mb-6">Log in to your account</h1>
+<body class="bg-cream text-espresso min-h-screen flex items-center justify-center px-6 py-10">
+<main class="w-full max-w-lg bg-parchment rounded-2xl border-2 border-gold p-10 shadow-lg">
+    <a href="index.php" class="text-sm text-burgundy hover:text-copper hover:underline">&larr; Back to store</a>
+    <h1 class="text-3xl font-bold mt-2 mb-6 text-espresso">Log in to your account</h1>
 
     <?php if ($loggedOut): ?>
-        <p class="mb-4 rounded bg-green-100 text-green-800 px-4 py-3 text-sm" role="status">
+        <p class="mb-4 rounded-lg bg-cream border border-gold text-espresso px-4 py-3 text-sm" role="status">
             You have been logged out.
         </p>
     <?php endif; ?>
 
-    <p id="login-error" class="<?= $error === '' ? 'hidden ' : '' ?>mb-4 rounded bg-red-100 text-red-800 px-4 py-3 text-sm" role="alert">
+    <p id="login-error" class="<?= $error === '' ? 'hidden ' : '' ?>mb-4 rounded-lg bg-burgundy/10 border border-burgundy/40 text-burgundy px-4 py-3 text-sm" role="alert">
         <?= e($error) ?>
     </p>
 
-    <form id="login-form" method="POST" action="login.php" class="space-y-4">
+    <form id="login-form" method="POST" action="login.php" class="space-y-5">
         <input type="hidden" name="action" value="login">
         <?= csrf_field() ?>
 
@@ -73,24 +74,24 @@ $loggedOut = isset($_GET['logged_out']);
             Email
             <input name="email" type="email" required autocomplete="email" maxlength="190"
                    value="<?= e($email) ?>"
-                   class="mt-1 w-full border rounded px-3 py-2 font-normal focus:outline-none focus:ring-2 focus:ring-gray-900">
+                   class="mt-1.5 w-full border border-gold rounded-lg px-4 py-2.5 text-base font-normal">
         </label>
 
         <label class="block text-sm font-medium">
             Password
             <input name="password" type="password" required autocomplete="current-password" minlength="8" maxlength="128"
-                   class="mt-1 w-full border rounded px-3 py-2 font-normal focus:outline-none focus:ring-2 focus:ring-gray-900">
+                   class="mt-1.5 w-full border border-gold rounded-lg px-4 py-2.5 text-base font-normal">
         </label>
 
         <button id="login-btn" type="submit"
-                class="w-full bg-gray-900 text-white rounded-lg px-6 py-3 font-medium hover:bg-gray-700">
+                class="w-full bg-burgundy text-cream rounded-xl px-6 py-3.5 text-base font-semibold hover:bg-copper transition">
             Log in
         </button>
     </form>
 
-    <p class="mt-6 text-sm text-center text-gray-600">
+    <p class="mt-6 text-sm text-center text-copper">
         Don't have an account?
-        <a href="register.php" class="text-gray-900 font-medium hover:underline">Create one</a>
+        <a href="register.php" class="text-burgundy font-semibold hover:underline">Create one</a>
     </p>
 </main>
 

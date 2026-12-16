@@ -46,21 +46,25 @@ $run = function (string $sql, array $values) use ($db): PDOStatement {
     return $statement;
 };
 
-$checkProduct = function () use ($text): array {
+$checkMockupImage = function (string $fieldName) use ($text): string {
+    $image = $text($fieldName);
+    if ($image !== '' && !preg_match('#\Aassets/mockups/[\w-]+\.(png|jpg|webp)\z#', $image)) {
+        fail('Image must look like assets/mockups/t-shirt.png');
+    }
+    return $image;
+};
+
+$checkProduct = function () use ($text, $checkMockupImage): array {
     if (preg_match('/^.{2,100}$/u', $text('name')) !== 1) {
         fail('Product name must be 2 to 100 characters.');
     }
     if (preg_match('/^.{0,1000}$/us', $text('description')) !== 1) {
         fail('Description can have at most 1000 characters.');
     }
-    $image = $text('image');
-    if ($image !== '' && !preg_match('#\Aassets/mockups/[\w-]+\.(png|jpg|webp)\z#', $image)) {
-        fail('Image must look like assets/mockups/tshirt.png');
-    }
-    return [$text('name'), $text('description'), $image];
+    return [$text('name'), $text('description'), $checkMockupImage('image')];
 };
 
-$checkVariant = function () use ($text): array {
+$checkVariant = function () use ($text, $checkMockupImage): array {
     if (preg_match('/^.{1,100}$/u', $text('variant_name')) !== 1) {
         fail('Please enter a variant name.');
     }
@@ -68,7 +72,7 @@ $checkVariant = function () use ($text): array {
     if (!$price) {
         fail('Price must be a whole number above 0.');
     }
-    return [$text('variant_name'), $price];
+    return [$text('variant_name'), $price, $checkMockupImage('variant_image')];
 };
 
 $id = (int) $text('id');
@@ -88,7 +92,7 @@ try {
             $variant = $checkVariant();
             $db->beginTransaction();
             $run('INSERT INTO products (name, description, image) VALUES (?, ?, ?)', $product);
-            $run('INSERT INTO product_variants (product_id, name, price) VALUES (?, ?, ?)',
+            $run('INSERT INTO product_variants (product_id, name, price, image) VALUES (?, ?, ?, ?)',
                 [(int) $db->lastInsertId(), ...$variant]);
             $db->commit();
             break;
@@ -109,11 +113,11 @@ try {
             break;
 
         case 'add_variant':
-            $run('INSERT INTO product_variants (product_id, name, price) VALUES (?, ?, ?)', [$id, ...$checkVariant()]);
+            $run('INSERT INTO product_variants (product_id, name, price, image) VALUES (?, ?, ?, ?)', [$id, ...$checkVariant()]);
             break;
 
         case 'update_variant':
-            $run('UPDATE product_variants SET name = ?, price = ? WHERE id = ?', [...$checkVariant(), $id]);
+            $run('UPDATE product_variants SET name = ?, price = ?, image = ? WHERE id = ?', [...$checkVariant(), $id]);
             break;
 
         case 'delete_variant':
