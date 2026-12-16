@@ -92,16 +92,13 @@ custom-merch-store/
 ## Setup & Testing
 
 ```bash
-# 1. Configure environment (copy .env.example to .env and set MIDTRANS_SERVER_KEY)
-cp .env.example .env
-
-# 2. Run the site (PHP 8.1+ with pdo_sqlite, curl, and fileinfo)
+# 1. Run the site (PHP 8.1+ with pdo_sqlite, curl, and fileinfo)
 php -S localhost:8000 -t public
 
-# 3. Create an admin account (public sign-up only creates customers)
+# 2. Create an admin account (public sign-up only creates customers)
 php database/create_admin.php "Admin Name" admin@example.com "StrongPassword123"
 
-# 4. Run the backend tests (106 assertions)
+# 3. Run the backend tests (106 assertions)
 php tests/test_backend.php
 ```
 
