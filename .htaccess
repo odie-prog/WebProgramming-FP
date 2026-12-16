@@ -1,0 +1,12 @@
+# Block directory listing and direct web access to private directories and files
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^(src|database|tests)(/|$) - [F,L,NC]
+    RewriteRule ^(\.env|\.git|composer\.(json|lock)) - [F,L,NC]
+</IfModule>
+
+<FilesMatch "\.(sqlite|sqlite3|db|sql|env|log|ini)$">
+    Require all denied
+</FilesMatch>
