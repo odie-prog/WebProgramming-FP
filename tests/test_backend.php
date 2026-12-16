@@ -170,6 +170,16 @@ try {
     $cTooLow = validate_and_calculate_coupon('MERCH20K', 50000, $pdo);
     assert_same(false, $cTooLow['ok'], 'MERCH20K rejects subtotal below Rp 100.000 minimum');
 
+    // 6b. redeem_coupon() consumes a use atomically and respects max_uses
+    $pdo->exec("INSERT INTO coupons (code, discount_type, discount_value, max_uses) VALUES ('ONCEONLY', 'fixed', 5000, 1)");
+    $r1 = redeem_coupon('ONCEONLY', 100000, $pdo);
+    assert_same(true, $r1['ok'], 'redeem_coupon() succeeds the first time');
+    assert_same(5000, $r1['discount_idr'] ?? 0, 'redeem_coupon() returns the discount');
+    $used = (int) $pdo->query("SELECT used_count FROM coupons WHERE code = 'ONCEONLY'")->fetchColumn();
+    assert_same(1, $used, 'redeem_coupon() increments used_count');
+    $r2 = redeem_coupon('ONCEONLY', 100000, $pdo);
+    assert_same(false, $r2['ok'], 'redeem_coupon() rejects a coupon that hit max_uses');
+
     // 7. Compatibility with Nisha's save_order.php + coupon_id FK relation
     $pdo->beginTransaction();
     $pdo->prepare(

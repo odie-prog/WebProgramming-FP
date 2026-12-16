@@ -48,3 +48,35 @@ custom-merch-store/
 │   └── uploads/                # Customer artwork storage (renamed random filenames)
 └── tests/                      # Manual/smoke test checklist & SQL seed scripts
 ```
+
+## Backend setup (database, auth, security, coupons, location)
+
+```bash
+# 1. Run the site (PHP 8.1+ with pdo_sqlite and fileinfo)
+php -S localhost:8000 -t public
+
+# 2. Create an admin account (public sign-up only creates customers)
+php database/create_admin.php "Admin Name" admin@example.com "StrongPassword123"
+
+# 3. Run the backend tests
+php tests/test_backend.php
+```
+
+The SQLite database and tables (with sample products and coupons) are created automatically on first run from `database/schema.sql`.
+
+| Piece | Where |
+|---|---|
+| `db()` returns PDO | `src/db.php` |
+| `current_user()`, `require_login()`, `require_admin()` | `src/auth.php` |
+| CSRF token in `$_SESSION['csrf_token']` | `src/csrf.php` |
+| Prices (whole Rupiah) + currency by location | `src/pricing.php` |
+| Coupons CRUD API (admin) + preview (customer) | `public/api/coupons.php`, `public/admin/coupons.php` |
+| Location API (reads external `ipwho.is`) | `public/api/location.php` |
+
+**Using a coupon at checkout** (inside the same transaction that inserts the order):
+
+```php
+require_once __DIR__ . '/../../src/pricing.php';
+$r = redeem_coupon($code, $subtotalIdr, $db);   // also adds +1 to used_count
+if ($r['ok']) { /* orders.coupon_id = $r['coupon_id']; orders.discount_amount = $r['discount_idr']; total = $r['final_total_idr'] */ }
+```

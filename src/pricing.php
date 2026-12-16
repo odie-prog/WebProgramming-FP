@@ -309,6 +309,38 @@ function validate_and_calculate_coupon(string $code, int $subtotalIdr, ?PDO $pdo
 }
 
 /**
+ * Validates a coupon AND atomically consumes one use (used_count + 1).
+ * Call this inside the same transaction that inserts the order, then store
+ * `coupon_id` and `discount_idr` in orders.coupon_id / orders.discount_amount.
+ *
+ * @return array{ok: bool, error?: string, coupon_id?: int, discount_idr?: int, final_total_idr?: int}
+ */
+function redeem_coupon(string $code, int $subtotalIdr, ?PDO $pdo = null): array
+{
+    $db = $pdo ?? db();
+    $result = validate_and_calculate_coupon($code, $subtotalIdr, $db);
+    if (!$result['ok']) {
+        return $result;
+    }
+
+    $stmt = $db->prepare(
+        'UPDATE coupons SET used_count = used_count + 1
+         WHERE id = ? AND is_active = 1 AND (max_uses IS NULL OR used_count < max_uses)'
+    );
+    $stmt->execute([(int) $result['coupon']['id']]);
+    if ($stmt->rowCount() === 0) {
+        return ['ok' => false, 'error' => 'This coupon has reached its usage limit.'];
+    }
+
+    return [
+        'ok'              => true,
+        'coupon_id'       => (int) $result['coupon']['id'],
+        'discount_idr'    => $result['discount_idr'],
+        'final_total_idr' => $result['final_total_idr'],
+    ];
+}
+
+/**
  * Recalculates cart items and grand total strictly from database prices (never trusting client input).
  *
  * @param array<string|int, array<string, mixed>> $cart
