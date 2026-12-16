@@ -1,9 +1,9 @@
 # WebProgramming-FP
-| Name | NRP |
-|--- | --- |
-| Renato Kiran Arisandi | 5025251015 |
-| Lina Fatima Azzahra Badr | 5025251168 |
-| Nisha | 5999261087 |
+| Name | NRP | GitHub | Responsibilities |
+| --- | --- | --- | --- |
+| Renato Kiran Arisandi (Kyan) | 5025251015 | [@kyan2467](https://github.com/kyan2467) | Database schema & connection (database/schema.sql, database/create_admin.php, src/db.php), authentication & login/register (src/auth.php, public/login.php, public/register.php, public/api/auth.php), CSRF & security (src/csrf.php, src/security.php, .htaccess, public/.htaccess, public/uploads/.htaccess), pricing & external geolocation currency API (src/pricing.php, public/api/location.php), discount coupons CRUD (public/api/coupons.php, public/admin/coupons.php), and backend tests (	ests/test_backend.php) |
+| Lina Fatima Azzahra Badr | 5025251168 | [@odie-prog](https://github.com/odie-prog) | Storefront & product customizer frontend (public/index.php, public/product.php, public/orders.php, public/assets/js/customizer.js, public/assets/mockups/), product reviews CRUD, and quotes API for custom text suggestions |
+| Nisha | 5999261087 | [@nishagiri297](https://github.com/nishagiri297) | Shopping cart, design upload & checkout (public/cart.php, public/checkout.php, public/assets/js/cart.js, public/api/cart_action.php, public/api/upload_design.php, public/api/save_order.php), admin products & orders CRUD (public/admin/index.php, public/admin/products.php, public/api/admin_action.php), and live exchange rates API (public/api/exchange_rates.php) |
 
 Custom goods website where users can attach custom images and text on products. The website takes payment and adjusts currency based on the user's location. This project implements HTML5, Tailwind CSS, Javascript, PHP, and SQLite.
 
