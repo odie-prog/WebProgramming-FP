@@ -10,6 +10,10 @@ declare(strict_types=1);
 $passed = 0;
 $failed = 0;
 
+// Buffer output so PHP can still start a session while the tests print results.
+ob_start();
+register_shutdown_function(static fn() => ob_end_flush());
+
 function assert_true(bool $condition, string $label): void
 {
     global $passed, $failed;

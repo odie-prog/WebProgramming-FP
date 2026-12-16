@@ -20,17 +20,6 @@ function current_user(): ?array
     return $_SESSION['user'];
 }
 
-function is_logged_in(): bool
-{
-    return current_user() !== null;
-}
-
-function is_admin(): bool
-{
-    $user = current_user();
-    return $user !== null && ($user['role'] ?? '') === 'admin';
-}
-
 function is_json_request(): bool
 {
     $accept = (string) ($_SERVER['HTTP_ACCEPT'] ?? '');
@@ -182,7 +171,7 @@ function attempt_login(string $email, string $password, ?PDO $pdo = null, ?strin
 function login_session_user(array $user): void
 {
     start_secure_session();
-    if (PHP_SAPI !== 'cli' && !headers_sent()) {
+    if (!headers_sent()) {
         session_regenerate_id(true);
     }
     $_SESSION['user'] = [
@@ -200,7 +189,7 @@ function logout_user(): void
     start_secure_session();
     $_SESSION = [];
 
-    if (PHP_SAPI !== 'cli' && !headers_sent() && ini_get('session.use_cookies')) {
+    if (!headers_sent() && ini_get('session.use_cookies')) {
         $params = session_get_cookie_params();
         setcookie(
             session_name(),

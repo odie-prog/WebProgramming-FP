@@ -25,7 +25,11 @@ $token = csrf_token();
             <h1 class="text-3xl font-bold mt-1">Discount Coupons</h1>
             <p class="text-sm text-gray-600">Signed in as <?= e($admin['name']) ?> (admin)</p>
         </div>
-        <a href="../login.php?logout=1" class="text-sm text-red-700 hover:underline">Log out</a>
+        <form method="POST" action="../login.php">
+            <input type="hidden" name="action" value="logout">
+            <?= csrf_field() ?>
+            <button type="submit" class="text-sm text-red-700 hover:underline">Log out</button>
+        </form>
     </div>
 
     <p id="status-msg" class="hidden mb-4 rounded px-4 py-3 text-sm" role="status"></p>
@@ -110,7 +114,7 @@ $token = csrf_token();
                         <tr>
                             <th class="px-4 py-3">Code</th>
                             <th class="px-4 py-3">Discount</th>
-                            <th class="px-4 py-3">Orders Used</th>
+                            <th class="px-4 py-3">Used</th>
                             <th class="px-4 py-3">Status</th>
                             <th class="px-4 py-3 text-right">Actions</th>
                         </tr>
@@ -188,7 +192,7 @@ function renderCoupons(list) {
         const tdUsed = document.createElement('td');
         tdUsed.className = 'px-4 py-3 whitespace-nowrap';
         const limit = c.max_uses ? ' / ' + c.max_uses : '';
-        tdUsed.textContent = `${c.orders_count} orders${limit}`;
+        tdUsed.textContent = `${c.used_count}${limit} used`;
 
         const tdStatus = document.createElement('td');
         tdStatus.className = 'px-4 py-3';

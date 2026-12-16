@@ -6,14 +6,9 @@ require_once __DIR__ . '/../src/auth.php';
 send_security_headers();
 start_secure_session();
 
-// Handle logout via POST (preferred with CSRF) or ?logout=1 convenience link
-if (
-    ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'logout')
-    || isset($_GET['logout'])
-) {
-    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-        require_csrf(false);
-    }
+// Logout is POST-only and CSRF-protected, so another site can't log a user out
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'logout') {
+    require_csrf(false);
     logout_user();
     header('Location: login.php?logged_out=1');
     exit;

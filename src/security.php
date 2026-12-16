@@ -4,7 +4,7 @@ declare(strict_types=1);
 /**
  * Security utilities: secure sessions with idle TTL, HTTP security headers (including CSP),
  * login rate limiting (5 fails / 60s per IP), request body size limiting, HTML escaping,
- * and uploaded image validation.
+ * and request body size limiting, and HTML escaping.
  */
 
 const SESSION_IDLE_TTL = 1800; // 30 minutes
@@ -37,15 +37,7 @@ function start_secure_session(): void
         return;
     }
 
-    if (PHP_SAPI === 'cli' && headers_sent()) {
-        if (!isset($_SESSION) || !is_array($_SESSION)) {
-            $_SESSION = [];
-        }
-        enforce_session_timeout();
-        return;
-    }
-
-    if (PHP_SAPI !== 'cli' && !headers_sent()) {
+    if (!headers_sent()) {
         ini_set('session.use_strict_mode', '1');
         ini_set('session.use_only_cookies', '1');
         session_set_cookie_params([
@@ -67,7 +59,7 @@ function enforce_session_timeout(?int $now = null): void
     $ts = $now ?? time();
     if (isset($_SESSION['last_activity']) && ($ts - (int) $_SESSION['last_activity']) > SESSION_IDLE_TTL) {
         $_SESSION = [];
-        if (PHP_SAPI !== 'cli' && !headers_sent() && session_status() === PHP_SESSION_ACTIVE) {
+        if (!headers_sent()) {
             session_regenerate_id(true);
         }
     }
@@ -76,14 +68,13 @@ function enforce_session_timeout(?int $now = null): void
 
 function send_security_headers(): void
 {
-    if (PHP_SAPI === 'cli' || headers_sent()) {
+    if (headers_sent()) {
         return;
     }
 
     header('X-Content-Type-Options: nosniff');
     header('X-Frame-Options: DENY');
     header('Referrer-Policy: same-origin');
-    header('Permissions-Policy: camera=(), microphone=(), geolocation=()');
     header(
         "Content-Security-Policy: default-src 'self'; " .
         "script-src 'self' https://cdn.tailwindcss.com 'unsafe-inline'; " .
@@ -194,45 +185,4 @@ function login_rate_reset(string $key): void
     if (is_file($file)) {
         @unlink($file);
     }
-}
-
-/**
- * Validates an uploaded custom artwork image (PNG, JPG, or WEBP up to 2 MB).
- *
- * @return array{ok: bool, error?: string, mime?: string, extension?: string}
- */
-function validate_uploaded_image(?array $file, int $maxBytes = 2097152): array
-{
-    $allowed = [
-        'image/png'  => 'png',
-        'image/jpeg' => 'jpg',
-        'image/webp' => 'webp',
-    ];
-
-    if (!$file || !isset($file['error']) || is_array($file['error']) || $file['error'] === UPLOAD_ERR_NO_FILE) {
-        return ['ok' => false, 'error' => 'Please choose an image.'];
-    }
-
-    if (
-        in_array($file['error'], [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)
-        || (int) ($file['size'] ?? 0) > $maxBytes
-    ) {
-        return ['ok' => false, 'error' => 'Image must be 2 MB or smaller.'];
-    }
-
-    if ($file['error'] !== UPLOAD_ERR_OK || empty($file['tmp_name']) || !is_file($file['tmp_name'])) {
-        return ['ok' => false, 'error' => 'Upload failed. Please try again.'];
-    }
-
-    $finfo = new finfo(FILEINFO_MIME_TYPE);
-    $mime = $finfo->file($file['tmp_name']);
-    if (!is_string($mime) || !isset($allowed[$mime]) || @getimagesize($file['tmp_name']) === false) {
-        return ['ok' => false, 'error' => 'Only PNG, JPG, and WEBP images are allowed.'];
-    }
-
-    return [
-        'ok'        => true,
-        'mime'      => $mime,
-        'extension' => $allowed[$mime],
-    ];
 }

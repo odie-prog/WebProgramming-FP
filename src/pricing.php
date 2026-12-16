@@ -160,7 +160,7 @@ function detect_user_location(?array $server = null, bool $allowExternalApi = tr
     }
 
     // 2. Call external geolocation API (ipwho.is)
-    if ($allowExternalApi && ($apiFetcher !== null || PHP_SAPI !== 'cli')) {
+    if ($allowExternalApi) {
         $ip = client_ip($srv);
         $geo = fetch_location_from_external_api(is_public_ip($ip) ? $ip : null, $apiFetcher);
         if ($geo !== null) {

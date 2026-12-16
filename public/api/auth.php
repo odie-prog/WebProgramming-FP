@@ -71,7 +71,6 @@ switch ($action) {
             'user'       => $result['user'],
             'csrf_token' => csrf_token(),
         ]);
-        break;
 
     case 'register':
         $name = $text('name');
@@ -93,12 +92,10 @@ switch ($action) {
             'user'       => $result['user'],
             'csrf_token' => csrf_token(),
         ], 201);
-        break;
 
     case 'logout':
         logout_user();
         auth_reply(['ok' => true]);
-        break;
 
     default:
         auth_fail('Unknown auth action.');
