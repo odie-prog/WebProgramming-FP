@@ -1,4 +1,4 @@
-# WebProgramming-FP - CustomMerch
+# WebProgramming-FP / CustomMerch
 
 Custom goods website where users can attach custom images and text on products, apply discount coupons, view prices in their local currency, and pay via Cash on Delivery or Midtrans Sandbox.
 
@@ -92,14 +92,17 @@ custom-merch-store/
 ## Setup & Testing
 
 ```bash
-# 1. Run the site (PHP 8.1+ with pdo_sqlite, curl, and fileinfo)
-php -S localhost:8000 -t public
+# 1. Configure environment (copy .env.example to .env and set MIDTRANS_SERVER_KEY)
+copy .env.example .env
 
-# 2. Create an admin account (public sign-up only creates customers)
+# 2. Run the backend tests (106 assertions)
+php tests/test_backend.php
+
+# 3. Create an admin account (public sign-up only creates customers)
 php database/create_admin.php "[Admin Name]" admin@example.com "[StrongPassword123]"
 
-# 3. Run the backend tests (106 assertions)
-php tests/test_backend.php
+# 4. Run the site (PHP 8.1+ with pdo_sqlite, curl, and fileinfo)
+php -S localhost:8000 -t public
 ```
 
 The SQLite database and tables (with sample products and coupons) are created automatically on first run from `database/schema.sql`.
