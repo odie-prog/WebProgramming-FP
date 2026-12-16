@@ -5,8 +5,10 @@ require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/security.php';
 
 /**
- * Server-side pricing and location-based currency conversion.
+ * Server-side pricing, discount coupon calculation, and location-based currency conversion.
  * Base prices in the database (product_variants.price) are stored as whole numbers in IDR.
+ * Location detection reads an external IP geolocation API (ipwho.is) with session caching
+ * and graceful fallback to proxy headers, Accept-Language, and IDR.
  */
 
 const CURRENCY_CONFIG = [
@@ -41,15 +43,80 @@ function supported_currencies(): array
     return array_keys(CURRENCY_CONFIG);
 }
 
+function is_public_ip(string $ip): bool
+{
+    return filter_var(
+        $ip,
+        FILTER_VALIDATE_IP,
+        FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE
+    ) !== false;
+}
+
 /**
- * Resolves the visitor's currency from:
- * 1. Explicit override (?currency=USD) saved to session
- * 2. Existing session preference ($_SESSION['currency'])
- * 3. Geo-location proxy headers (CF-IPCountry, X-Country-Code, GEOIP_COUNTRY_CODE)
- * 4. Browser Accept-Language region tag (e.g., en-US -> US -> USD, id-ID -> ID -> IDR)
- * Defaults to IDR.
+ * Calls the external IP geolocation API (https://ipwho.is/) to detect the visitor's country.
+ * Accepts an optional HTTP fetcher callable for deterministic unit testing.
+ *
+ * @param ?callable(string): ?string $fetcher
+ * @return ?array{country_code: string, country_name: string}
  */
-function detect_user_currency(?array $server = null): string
+function fetch_location_from_external_api(?string $ip = null, ?callable $fetcher = null): ?array
+{
+    $url = 'https://ipwho.is/';
+    if ($ip !== null && is_public_ip($ip)) {
+        $url .= rawurlencode($ip);
+    }
+
+    if ($fetcher !== null) {
+        $raw = $fetcher($url);
+    } else {
+        $context = stream_context_create([
+            'http' => [
+                'method'        => 'GET',
+                'timeout'       => 2.0,
+                'ignore_errors' => true,
+                'header'        => "Accept: application/json\r\nUser-Agent: CustomMerchStore/1.0\r\n",
+            ],
+            'ssl' => [
+                'verify_peer'      => true,
+                'verify_peer_name' => true,
+            ],
+        ]);
+        $result = @file_get_contents($url, false, $context);
+        $raw = is_string($result) ? $result : null;
+    }
+
+    if (!is_string($raw) || $raw === '') {
+        return null;
+    }
+
+    $data = json_decode($raw, true);
+    if (!is_array($data) || empty($data['success'])) {
+        return null;
+    }
+
+    $code = strtoupper(trim((string) ($data['country_code'] ?? '')));
+    if (preg_match('/^[A-Z]{2}$/', $code) !== 1) {
+        return null;
+    }
+
+    return [
+        'country_code' => $code,
+        'country_name' => trim((string) ($data['country'] ?? $code)),
+    ];
+}
+
+/**
+ * Detects visitor location & currency with session caching:
+ * 1. Explicit override (?currency=USD)
+ * 2. Session cache ($_SESSION['currency'])
+ * 3. Geo-IP reverse proxy headers (CF-IPCountry, X-Country-Code, etc.)
+ * 4. External geolocation API (ipwho.is) when enabled and not on CLI without fetcher
+ * 5. Browser Accept-Language region tag -> fallback IDR
+ *
+ * @param ?callable(string): ?string $apiFetcher
+ * @return array{country_code: string, country_name: string, currency: string, source: string}
+ */
+function detect_user_location(?array $server = null, bool $allowExternalApi = true, ?callable $apiFetcher = null): array
 {
     start_secure_session();
     $srv = $server ?? $_SERVER;
@@ -58,21 +125,81 @@ function detect_user_currency(?array $server = null): string
         $requested = strtoupper(trim($_GET['currency']));
         if (isset(CURRENCY_CONFIG[$requested])) {
             $_SESSION['currency'] = $requested;
-            return $requested;
+            $_SESSION['location_meta'] = [
+                'country_code' => (string) ($_SESSION['location_meta']['country_code'] ?? 'ID'),
+                'country_name' => (string) ($_SESSION['location_meta']['country_name'] ?? 'Manual Selection'),
+                'currency'     => $requested,
+                'source'       => 'query_override',
+            ];
+            return $_SESSION['location_meta'];
         }
     }
 
-    if (!empty($_SESSION['currency']) && is_string($_SESSION['currency'])) {
-        $saved = strtoupper($_SESSION['currency']);
-        if (isset(CURRENCY_CONFIG[$saved])) {
-            return $saved;
+    if (
+        !empty($_SESSION['currency'])
+        && is_string($_SESSION['currency'])
+        && isset(CURRENCY_CONFIG[strtoupper($_SESSION['currency'])])
+        && !empty($_SESSION['location_meta'])
+        && is_array($_SESSION['location_meta'])
+    ) {
+        return $_SESSION['location_meta'];
+    }
+
+    // 1. Check proxy geo headers
+    foreach (['HTTP_CF_IPCOUNTRY', 'HTTP_X_COUNTRY_CODE', 'HTTP_X_VERCEL_IP_COUNTRY', 'GEOIP_COUNTRY_CODE'] as $header) {
+        if (!empty($srv[$header]) && is_string($srv[$header])) {
+            $code = strtoupper(trim($srv[$header]));
+            if (preg_match('/^[A-Z]{2}$/', $code) === 1) {
+                $currency = COUNTRY_TO_CURRENCY[$code] ?? 'IDR';
+                $meta = ['country_code' => $code, 'country_name' => $code, 'currency' => $currency, 'source' => 'geo_header'];
+                $_SESSION['currency'] = $currency;
+                $_SESSION['location_meta'] = $meta;
+                return $meta;
+            }
         }
     }
 
-    $country = detect_country_code($srv);
-    $currency = COUNTRY_TO_CURRENCY[$country] ?? 'IDR';
-    $_SESSION['currency'] = $currency;
-    return $currency;
+    // 2. Call external geolocation API (ipwho.is)
+    if ($allowExternalApi && ($apiFetcher !== null || PHP_SAPI !== 'cli')) {
+        $ip = client_ip($srv);
+        $geo = fetch_location_from_external_api(is_public_ip($ip) ? $ip : null, $apiFetcher);
+        if ($geo !== null) {
+            $code = $geo['country_code'];
+            $currency = COUNTRY_TO_CURRENCY[$code] ?? 'IDR';
+            $meta = [
+                'country_code' => $code,
+                'country_name' => $geo['country_name'],
+                'currency'     => $currency,
+                'source'       => 'external_api',
+            ];
+            $_SESSION['currency'] = $currency;
+            $_SESSION['location_meta'] = $meta;
+            return $meta;
+        }
+    }
+
+    // 3. Fallback to Accept-Language region tag
+    $acceptLang = (string) ($srv['HTTP_ACCEPT_LANGUAGE'] ?? '');
+    if (preg_match('/^[a-z]{2,3}[-_]([A-Za-z]{2})\b/', $acceptLang, $matches) === 1) {
+        $code = strtoupper($matches[1]);
+        $currency = COUNTRY_TO_CURRENCY[$code] ?? 'IDR';
+        $meta = ['country_code' => $code, 'country_name' => $code, 'currency' => $currency, 'source' => 'accept_language'];
+        $_SESSION['currency'] = $currency;
+        $_SESSION['location_meta'] = $meta;
+        return $meta;
+    }
+
+    // 4. Default to Indonesia / IDR
+    $meta = ['country_code' => 'ID', 'country_name' => 'Indonesia', 'currency' => 'IDR', 'source' => 'default'];
+    $_SESSION['currency'] = 'IDR';
+    $_SESSION['location_meta'] = $meta;
+    return $meta;
+}
+
+function detect_user_currency(?array $server = null, bool $allowExternalApi = true, ?callable $apiFetcher = null): string
+{
+    $meta = detect_user_location($server, $allowExternalApi, $apiFetcher);
+    return $meta['currency'];
 }
 
 function set_user_currency(string $currency): string
@@ -83,28 +210,13 @@ function set_user_currency(string $currency): string
         $code = 'IDR';
     }
     $_SESSION['currency'] = $code;
+    $_SESSION['location_meta'] = [
+        'country_code' => (string) ($_SESSION['location_meta']['country_code'] ?? 'ID'),
+        'country_name' => (string) ($_SESSION['location_meta']['country_name'] ?? 'Manual Selection'),
+        'currency'     => $code,
+        'source'       => 'manual',
+    ];
     return $code;
-}
-
-function detect_country_code(?array $server = null): string
-{
-    $srv = $server ?? $_SERVER;
-
-    foreach (['HTTP_CF_IPCOUNTRY', 'HTTP_X_COUNTRY_CODE', 'HTTP_X_VERCEL_IP_COUNTRY', 'GEOIP_COUNTRY_CODE'] as $header) {
-        if (!empty($srv[$header]) && is_string($srv[$header])) {
-            $code = strtoupper(trim($srv[$header]));
-            if (preg_match('/^[A-Z]{2}$/', $code) === 1) {
-                return $code;
-            }
-        }
-    }
-
-    $acceptLang = (string) ($srv['HTTP_ACCEPT_LANGUAGE'] ?? '');
-    if (preg_match('/^[a-z]{2,3}[-_]([A-Za-z]{2})\b/', $acceptLang, $matches) === 1) {
-        return strtoupper($matches[1]);
-    }
-
-    return 'ID';
 }
 
 function convert_price(int $idrAmount, ?string $currency = null): float
@@ -140,6 +252,60 @@ function get_variant_price(int $productId, int $variantId, ?PDO $pdo = null): ?i
     $stmt->execute([$variantId, $productId]);
     $price = $stmt->fetchColumn();
     return $price === false ? null : (int) $price;
+}
+
+/**
+ * Validates a discount coupon code against the database and computes the IDR discount.
+ *
+ * @return array{ok: bool, error?: string, coupon?: array<string, mixed>, discount_idr?: int, final_total_idr?: int}
+ */
+function validate_and_calculate_coupon(string $code, int $subtotalIdr, ?PDO $pdo = null): array
+{
+    $normalized = strtoupper(trim($code));
+    if ($normalized === '' || preg_match('/^[A-Z0-9_-]{3,32}$/', $normalized) !== 1) {
+        return ['ok' => false, 'error' => 'Invalid coupon code format.'];
+    }
+
+    $db = $pdo ?? db();
+    $stmt = $db->prepare('SELECT * FROM coupons WHERE code = ? LIMIT 1');
+    $stmt->execute([$normalized]);
+    $coupon = $stmt->fetch(PDO::FETCH_ASSOC);
+
+    if (!$coupon || (int) $coupon['is_active'] !== 1) {
+        return ['ok' => false, 'error' => 'Coupon not found or inactive.'];
+    }
+
+    if (!empty($coupon['expires_at']) && strtotime((string) $coupon['expires_at']) < time()) {
+        return ['ok' => false, 'error' => 'This coupon has expired.'];
+    }
+
+    if ($coupon['max_uses'] !== null && (int) $coupon['used_count'] >= (int) $coupon['max_uses']) {
+        return ['ok' => false, 'error' => 'This coupon has reached its usage limit.'];
+    }
+
+    $minOrder = (int) $coupon['min_order'];
+    if ($subtotalIdr < $minOrder) {
+        return [
+            'ok'    => false,
+            'error' => 'Minimum order of ' . format_price($minOrder, 'IDR') . ' is required for this coupon.',
+        ];
+    }
+
+    if ($coupon['discount_type'] === 'percent') {
+        $pct = min(100, max(1, (int) $coupon['discount_value']));
+        $discount = (int) floor($subtotalIdr * ($pct / 100));
+    } else {
+        $discount = min($subtotalIdr, (int) $coupon['discount_value']);
+    }
+
+    $finalTotal = max(0, $subtotalIdr - $discount);
+
+    return [
+        'ok'              => true,
+        'coupon'          => $coupon,
+        'discount_idr'    => $discount,
+        'final_total_idr' => $finalTotal,
+    ];
 }
 
 /**

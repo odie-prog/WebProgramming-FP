@@ -39,11 +39,11 @@ if ($method !== 'POST') {
 
 $input = $_POST;
 if (str_contains((string) ($_SERVER['CONTENT_TYPE'] ?? ''), 'application/json')) {
-    $decoded = json_decode((string) file_get_contents('php://input'), true);
-    if (!is_array($decoded)) {
-        auth_fail('Invalid JSON payload.');
+    $parsed = read_json_body();
+    if (!$parsed['ok']) {
+        auth_fail((string) $parsed['error'], (int) ($parsed['status'] ?? 400));
     }
-    $input = $decoded;
+    $input = $parsed['data'];
 }
 
 $text = static fn(string $key): string => is_scalar($input[$key] ?? null) ? trim((string) $input[$key]) : '';
@@ -61,7 +61,10 @@ switch ($action) {
         $password = is_string($input['password'] ?? null) ? $input['password'] : '';
         $result = attempt_login($email, $password);
         if (!$result['ok']) {
-            auth_fail((string) $result['error'], 401);
+            if (!empty($result['retry_after'])) {
+                header('Retry-After: ' . (int) $result['retry_after']);
+            }
+            auth_fail((string) $result['error'], (int) ($result['status'] ?? 401));
         }
         auth_reply([
             'ok'         => true,

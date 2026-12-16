@@ -127,14 +127,27 @@ function register_user(string $name, string $email, string $password, string $ro
 
 /**
  * Verifies credentials and starts an authenticated session.
+ * Includes sliding-window login rate limiting (5 fails / 60s per client IP).
  *
- * @return array{ok: bool, user?: array, error?: string}
+ * @return array{ok: bool, user?: array, error?: string, status?: int, retry_after?: int}
  */
-function attempt_login(string $email, string $password, ?PDO $pdo = null): array
+function attempt_login(string $email, string $password, ?PDO $pdo = null, ?string $ipOverride = null): array
 {
+    $ip = $ipOverride ?? client_ip();
+    $wait = login_rate_blocked_seconds($ip);
+    if ($wait > 0) {
+        return [
+            'ok'          => false,
+            'status'      => 429,
+            'retry_after' => $wait,
+            'error'       => "Too many failed login attempts. Try again in {$wait} seconds.",
+        ];
+    }
+
     $email = strtolower(trim($email));
     if (!filter_var($email, FILTER_VALIDATE_EMAIL) || $password === '') {
-        return ['ok' => false, 'error' => 'Invalid email or password.'];
+        login_rate_record_failure($ip);
+        return ['ok' => false, 'status' => 401, 'error' => 'Invalid email or password.'];
     }
 
     $db = $pdo ?? db();
@@ -143,8 +156,11 @@ function attempt_login(string $email, string $password, ?PDO $pdo = null): array
     $row = $stmt->fetch(PDO::FETCH_ASSOC);
 
     if (!$row || !password_verify($password, (string) $row['password_hash'])) {
-        return ['ok' => false, 'error' => 'Invalid email or password.'];
+        login_rate_record_failure($ip);
+        return ['ok' => false, 'status' => 401, 'error' => 'Invalid email or password.'];
     }
+
+    login_rate_reset($ip);
 
     if (password_needs_rehash((string) $row['password_hash'], PASSWORD_DEFAULT)) {
         $rehash = $db->prepare('UPDATE users SET password_hash = ? WHERE id = ?');

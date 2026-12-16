@@ -27,6 +27,22 @@ CREATE TABLE IF NOT EXISTS product_variants (
     FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
 );
 
+CREATE TABLE IF NOT EXISTS coupons (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    code TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    description TEXT NOT NULL DEFAULT '',
+    discount_type TEXT NOT NULL CHECK (discount_type IN ('percent', 'fixed')),
+    discount_value INTEGER NOT NULL CHECK (discount_value > 0),
+    min_order INTEGER NOT NULL DEFAULT 0 CHECK (min_order >= 0),
+    max_uses INTEGER DEFAULT NULL CHECK (max_uses IS NULL OR max_uses > 0),
+    used_count INTEGER NOT NULL DEFAULT 0 CHECK (used_count >= 0),
+    expires_at TEXT DEFAULT NULL,
+    is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+    created_by INTEGER DEFAULT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+);
+
 CREATE TABLE IF NOT EXISTS orders (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER NOT NULL,
@@ -35,8 +51,11 @@ CREATE TABLE IF NOT EXISTS orders (
     address TEXT NOT NULL,
     total INTEGER NOT NULL CHECK (total >= 0),
     status TEXT NOT NULL DEFAULT 'pending',
+    coupon_id INTEGER DEFAULT NULL,
+    discount_amount INTEGER NOT NULL DEFAULT 0 CHECK (discount_amount >= 0),
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
-    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE RESTRICT
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE RESTRICT,
+    FOREIGN KEY (coupon_id) REFERENCES coupons(id) ON DELETE SET NULL
 );
 
 CREATE TABLE IF NOT EXISTS order_items (
@@ -55,6 +74,7 @@ CREATE TABLE IF NOT EXISTS order_items (
 
 CREATE INDEX IF NOT EXISTS idx_product_variants_product_id ON product_variants(product_id);
 CREATE INDEX IF NOT EXISTS idx_orders_user_id ON orders(user_id);
+CREATE INDEX IF NOT EXISTS idx_orders_coupon_id ON orders(coupon_id);
 CREATE INDEX IF NOT EXISTS idx_order_items_order_id ON order_items(order_id);
 
 -- Seed sample catalog (idempotent: only inserts if IDs do not already exist)
@@ -77,3 +97,7 @@ INSERT OR IGNORE INTO product_variants (id, product_id, name, price) VALUES
     (10, 3, 'Black Canvas', 75000),
     (11, 4, 'White 11oz', 55000),
     (12, 4, 'Black 11oz', 65000);
+
+INSERT OR IGNORE INTO coupons (id, code, description, discount_type, discount_value, min_order, max_uses, is_active) VALUES
+    (1, 'WELCOME10', '10% off your first custom merch order', 'percent', 10, 50000, 100, 1),
+    (2, 'MERCH20K', 'Rp 20.000 off orders Rp 100.000 or more', 'fixed', 20000, 100000, 50, 1);

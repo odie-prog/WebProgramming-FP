@@ -51,8 +51,9 @@ function db(?string $overridePath = null): PDO
 
 function db_ensure_schema(PDO $pdo): void
 {
-    $stmt = $pdo->query("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'users'");
-    if ($stmt !== false && $stmt->fetchColumn() !== false) {
+    $stmt = $pdo->query("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('users', 'coupons')");
+    $existing = $stmt !== false ? $stmt->fetchAll(PDO::FETCH_COLUMN) : [];
+    if (in_array('users', $existing, true) && in_array('coupons', $existing, true)) {
         return;
     }
 
