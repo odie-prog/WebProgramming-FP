@@ -1,0 +1,9 @@
+# Disable script execution in customer uploads directory
+Options -Indexes -ExecCGI
+RemoveHandler .php .phtml .php3 .php4 .php5 .phar
+<IfModule mod_php.c>
+    php_flag engine off
+</IfModule>
+<FilesMatch "\.(php|phtml|php3|php4|php5|phar|cgi|pl|py|sh|exe)$">
+    Require all denied
+</FilesMatch>
