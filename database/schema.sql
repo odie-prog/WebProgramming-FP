@@ -85,7 +85,7 @@ CREATE INDEX IF NOT EXISTS idx_order_items_order_id ON order_items(order_id);
 -- Seed sample catalog (idempotent: only inserts if IDs do not already exist)
 INSERT OR IGNORE INTO products (id, name, description, image) VALUES
     (1, 'Custom Classic T-Shirt', 'Soft 100% combed cotton tee ready for your custom artwork and text.', 'assets/mockups/t-shirt.png'),
-    (2, 'Custom Heavyweight Hoodie', 'Warm fleece hoodie with front chest print area for custom designs.', 'assets/mockups/hoodie.jpg'),
+    (2, 'Custom Heavyweight Hoodie', 'Warm fleece hoodie with back print area for custom designs.', 'assets/mockups/hoodie.jpg'),
     (3, 'Custom Canvas Tote Bag', 'Durable everyday canvas tote bag with full-color custom printing.', 'assets/mockups/totebag.png'),
     (4, 'Custom Ceramic Mug', '11oz glossy ceramic mug personalized with your image or message.', 'assets/mockups/mug.jpg');
 
