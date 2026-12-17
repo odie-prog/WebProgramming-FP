@@ -46,7 +46,7 @@ $token = csrf_token();
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="<?= e($token) ?>">
-    <title>Register - CustomMerch</title>
+    <title>Register / CustomMerch</title>
     <?php render_theme_head(); ?>
 </head>
 <body class="bg-cream text-espresso min-h-screen flex items-center justify-center px-6 py-10">
