@@ -75,7 +75,7 @@ function format_idr(int|float $amount): string
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>My Orders - CustomMerch</title>
+  <title>My Orders / CustomMerch</title>
   <?php render_theme_head(); ?>
 </head>
 <body class="bg-cream text-espresso min-h-screen flex flex-col">
