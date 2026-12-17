@@ -48,7 +48,7 @@ $loggedOut = isset($_GET['logged_out']);
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="<?= e($token) ?>">
-    <title>Log In - CustomMerch</title>
+    <title>Log In / CustomMerch</title>
     <?php render_theme_head(); ?>
 </head>
 <body class="bg-cream text-espresso min-h-screen flex items-center justify-center px-6 py-10">
